@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the paper."
+license:
+  - Apache-2.0
+  - CC-BY-4.0
+title: "Code and data for: Explicit examples of dispersing billiards on the torus with finite horizon and no corner points"
+authors:
+  - family-names: "Nándori"
+    given-names: "Péter"
+  - family-names: "Tóth"
+    given-names: "Imre Péter"
+    affiliation: "Budapest University of Technology and Economics"
+preferred-citation:
+  type: article
+  title: "Explicit examples of dispersing billiards on the torus with finite horizon and no corner points"
+  authors:
+    - family-names: "Nándori"
+      given-names: "Péter"
+    - family-names: "Tóth"
+      given-names: "Imre Péter"

@@ -1,0 +1,12 @@
+name = "horizon"
+defaultTargets = ["Horizon"]
+
+# Mathlib is needed only by layer 2 (Horizon/Cover.lean).  The layer-1 files -- Check, Data,
+# Verify -- import nothing from it, so the certificate check keeps its small trusted base and
+# its 66-second build.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "Horizon"
