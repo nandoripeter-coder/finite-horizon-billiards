@@ -1,8 +1,6 @@
 cff-version: 1.2.0
-message: "If you use this code or data, please cite the paper."
-license:
-  - Apache-2.0
-  - CC-BY-4.0
+message: "If you use this code or data, please cite the paper. The code is under Apache-2.0, the data in results/ under CC-BY-4.0 (see README.md)."
+license: Apache-2.0
 title: "Code and data for: Explicit examples of dispersing billiards on the torus with finite horizon and no corner points"
 authors:
   - family-names: "Nándori"
