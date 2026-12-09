@@ -25,7 +25,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 import d4lib as L
 
-DEN, RDEN = int(os.environ.get("DEN", "96")), 10000      # DEN env: centre denominator (default 96)
+DEN, RDEN = int(os.environ.get("DEN", "96")), int(os.environ.get("RDEN", "10000"))  # env overrides; defaults unchanged
 CHILD = list(itertools.product((0, 1), repeat=3))
 
 

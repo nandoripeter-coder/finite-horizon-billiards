@@ -9,8 +9,8 @@
   then every line of ℝ⁴ meets a ball of the table.
 
   `SkeletonReduction` is the rank split of Section 4.5 of the paper, applied to the D4*+6 skeleton:
-  hyperplanes, planes, the dual-flag bound and the census.  It is stated here as a hypothesis;
-  `D4/Final2.lean` proves it for the skeleton, and `D4/T981/Final.lean` puts the two together.
+  hyperplanes, planes, the dual-flag bound and the census.  It is stated here as a hypothesis,
+  which the modules that import this file discharge.
 -/
 
 import Horizon.D4.Sound

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build every Lean module the paper's theorems depend on, from source, and check the axioms of each theorem.
 #
-#   ./verify.sh                 (takes about 5 hours on 4 cores; the result is in verify-report.txt)
+#   ./verify.sh                 (takes about 14 hours on 4 cores with P=4; the result is in verify-report.txt)
 #
 # Needs elan (https://github.com/leanprover/elan); the Lean version is fixed by lean/lean-toolchain.
 # Mathlib is not re-checked: its prebuilt files are downloaded with `lake exe cache get`.
@@ -20,15 +20,19 @@ REP=$ROOT/verify-report.txt; LOG=$ROOT/verify-build.log
 say() { echo "$*" | tee -a "$REP"; }
 
 ROOTS=$(sed -n 's/^import //p' "$ROOT/lean/Horizon.lean")
-THMS="Horizon.Sym7.finite_horizon_sym7 Horizon.Eq8.finite_horizon_eq8 Horizon.Fcc24.finite_horizon_fcc24
-      Horizon.Ell6.finite_horizon_ell6 Horizon.Ell6.finite_horizon_ell6_closed Horizon.Ell6.finite_horizon_lat6
-      Horizon.D4.T981.finite_horizon_981
+THMS="Horizon.Sym7.finite_horizon_sym7 Horizon.Eq8.finite_horizon_eq8
+      Horizon.LatQ3.finite_horizon_lat_q3 Horizon.LatQ3.exists_finite_horizon_lat_q3
+      Horizon.LatEq7.finite_horizon_lat_eq7 Horizon.LatEq7.exists_finite_horizon_lat_eq7
+      Horizon.D4.T774.finite_horizon_774 Horizon.D4.T774.finite_horizon_387
       Horizon.LowerBounds.fewest_balls_any_radii Horizon.LowerBounds.fewest_balls_equal_radii
       Horizon.D2.d2_one_disk_free Horizon.D2.d2_two_equal_disks"
 
 cd "$ROOT/lean"
 say "Lean verification, started $(date -Is)"
 [ -d "$ROOT/.git" ] && say "commit: $(git -C "$ROOT" rev-parse HEAD)"
+[ -d "$ROOT/.git" ] && say "Lean sources: git tree $(git -C "$ROOT" rev-parse HEAD:lean)$([ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no -- lean)" ] || echo ', WITH UNCOMMITTED CHANGES')"
+# no Lake artifact cache: every module of ours is compiled here
+export LAKE_ARTIFACT_CACHE=false LAKE_NO_CACHE=1
 say "toolchain: $(lake --version)"
 if [ -z "${SKIP_CACHE:-}" ]; then lake exe cache get >> "$LOG" 2>&1 || { say "ABORT: lake exe cache get failed"; exit 1; }; fi
 lake build --no-build Mathlib >> "$LOG" 2>&1 || { say "ABORT: Mathlib is not built (run without SKIP_CACHE)"; exit 1; }

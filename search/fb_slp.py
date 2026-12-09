@@ -18,6 +18,9 @@ directions found by the verifier join the working set.
 
     python3 -u code/fb_slp.py delete --start results/fewballs/s19.json --which 16
 """
+import os as _os, sys as _sys
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))   # the repository root
+_sys.path.insert(0, _os.path.join(ROOT, "code"))
 
 import argparse
 import itertools
@@ -39,6 +42,21 @@ RTIE = False     # equal radii: every radius move equals ball 0's
 PTIES = None     # list of (i, j, P): centre move of j = P @ move of i, same radius move (i == j: fixed point)
 TIES = None      # list of index groups whose members move identically (orbit copies)
 OFF3 = np.array(list(itertools.product((-1, 0, 1), repeat=3)), float)
+RMAXB = 0.57     # radius bound for the translate range: r <= lambda_1/2 <= 2^(1/6)/2 = 0.561 on a det-1 lattice
+
+# C++ port of Dir.vertices (code/fb_vertices.cpp; build: g++ -O2 -march=native -ffp-contract=off -shared -fPIC -o code/fb_vertices.so
+# code/fb_vertices.cpp).  Used when the library loads, unless FB_SLOW=1; checked by code/fb_vertices_check.py.
+import ctypes, os  # noqa: E401,E402
+_LIB = None
+if not os.environ.get("FB_SLOW"):
+    try:
+        _LIB = ctypes.CDLL(ROOT + "/code/fb_vertices.so")
+        _dp, _ip = np.ctypeslib.ndpointer(np.float64, flags="C"), np.ctypeslib.ndpointer(np.int32, flags="C")
+        _LIB.fb_vertices.argtypes = [_dp, _dp, ctypes.c_int, _dp, ctypes.c_int, _dp, ctypes.c_double,
+                                     ctypes.c_double, _dp, _dp, _ip, _ip, ctypes.c_int]
+        _LIB.fb_vertices.restype = ctypes.c_int
+    except OSError:
+        _LIB = None
 
 
 def primitive_dirs(maxnorm2):
@@ -68,7 +86,18 @@ class Dir:
         e2 = np.cross(pv, e1)
         self.E = np.stack([e1, e2]) @ BASIS                  # (2,3): lattice coords -> plane coords
         u, v = np.array(pl.u, float), np.array(pl.v, float)
-        self.U, self.V = self.E @ u, self.E @ v              # cartesian lattice basis
+        U, V = self.E @ u, self.E @ v                        # cartesian lattice basis
+        # Gauss-reduce in the PLANE metric: Plane's basis is reduced for Z^3 only, and on a general
+        # lattice it can be arbitrarily skewed (2026-10-22: |U| 3.2 on a cell of area 0.14 -> the old
+        # fixed +-2 translates missed covering balls and reported a hole the brute force covers by 0.3).
+        while True:
+            if U @ U > V @ V:
+                U, V = V, U
+            ratio = float(U @ V / (U @ U))
+            if abs(ratio) <= 0.5 + 1e-9:     # reduced. NOT round(ratio) == 0: at |ratio| = 1/2 + ulp (Z^3,
+                break                         # p = (1,-5,-1)) that flips +-1/2 forever -- hung every run 2026-10-22
+            V = V - round(ratio) * U
+        self.U, self.V = U, V
         self.L = np.stack([self.U, self.V], 1)               # (2,2) columns
         self.Linv = np.linalg.inv(self.L)
         self.K = K
@@ -76,7 +105,16 @@ class Dir:
         A, B = np.meshgrid(g, g, indexing="ij")
         self.grid = np.stack([A.ravel(), B.ravel()], 1) @ self.L.T
         self.h = max(np.linalg.norm(self.U), np.linalg.norm(self.V)) / K
-        self.T = np.array([(j, k) for j in range(-2, 3) for k in range(-2, 3)], float) @ self.L.T
+        # translates: every site that can be the nearest one for a point of the cell.  Each ball has a
+        # representative in the cell, so the minimiser lies within diam + RMAXB of the point, i.e. within
+        # 2 diam + RMAXB of the cell's corner.
+        diam = max(np.linalg.norm(self.U + self.V), np.linalg.norm(self.U - self.V))
+        R = 2 * diam + RMAXB
+        area = abs(np.linalg.det(self.L))
+        nj = int(math.ceil(R * np.linalg.norm(self.V) / area)) + 1     # R / height across V
+        nk = int(math.ceil(R * np.linalg.norm(self.U) / area)) + 1
+        self.T = np.array([(j, k) for j in range(-nj, nj + 1) for k in range(-nk, nk + 1)
+                           if np.linalg.norm(j * self.U + k * self.V) <= R + diam], float) @ self.L.T
 
     def sites(self, C):
         X = C @ self.E.T                                      # (m,2)
@@ -90,6 +128,23 @@ class Dir:
         return (D - r[None, :, None]).reshape(len(X), -1)
 
     def vertices(self, C, r, window=WINDOW):
+        if _LIB is None:
+            return self.vertices_py(C, r, window)
+        if not hasattr(self, "Ln"):
+            self.Ln = np.ascontiguousarray(self.L / np.linalg.norm(self.L, axis=0))
+            self.gridc = np.ascontiguousarray(self.grid)
+        Sflat = np.ascontiguousarray(self.sites(C).reshape(-1, 2))
+        nper = Sflat.shape[0] // len(r)
+        rflat = np.ascontiguousarray(np.repeat(np.asarray(r, float), nper))
+        cap = 200
+        ov, ox = np.empty(cap), np.empty(2 * cap)
+        on, ot = np.empty(cap, np.int32), np.empty(3 * cap, np.int32)
+        k = _LIB.fb_vertices(Sflat, rflat, len(rflat), self.gridc, self.K, self.Ln, self.h, window,
+                             ov, ox, on, ot, cap)
+        return [(float(ov[i]), ox[2 * i:2 * i + 2].copy(),
+                 [(int(ot[3 * i + t]) // nper, Sflat[ot[3 * i + t]]) for t in range(on[i])]) for i in range(k)]
+
+    def vertices_py(self, C, r, window=WINDOW):
         """list of (v, x, trip) for local maxima of f with v > -window.  trip: 3 (k, site) for a
         true Voronoi vertex (smooth implicit gradient), or 1 (k, site) for a point constraint."""
         S = self.sites(C)

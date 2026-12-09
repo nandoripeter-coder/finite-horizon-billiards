@@ -1,0 +1,135 @@
+Lean verification, started 2026-12-08T18:08:42+00:00
+commit: 6e90854f3471b73c496b15d827a8f3ed1cf879e0
+Lean sources: git tree eaf09a548f42bc62d9fbeed35e004aca36b3a3c4, WITH UNCOMMITTED CHANGES
+toolchain: Lake version 5.0.0-src+62eed1d (Lean version 4.33.0-rc1)
+building 5668 modules, 4 per lake call, memory cap 6000M per call (progress: tail -f /home/ubuntu/finite-horizon-release-v2/verify-build.log)
+build finished after 844 min, OK
+modules compiled in this run: 5668 of 5668
+
+==== statements and axioms ====
+PaperAxioms.lean:1:0: error: import Horizon.HermiteG failed, environment already contains 'Horizon.ValidZ' from Horizon.ReducedZ3
+
+==== verdict ====
+FAIL  Horizon.Sym7.finite_horizon_sym7   (no axiom line)
+FAIL  Horizon.Eq8.finite_horizon_eq8   (no axiom line)
+FAIL  Horizon.LatQ3.finite_horizon_lat_q3   (no axiom line)
+FAIL  Horizon.LatQ3.exists_finite_horizon_lat_q3   (no axiom line)
+FAIL  Horizon.LatEq7.finite_horizon_lat_eq7   (no axiom line)
+FAIL  Horizon.LatEq7.exists_finite_horizon_lat_eq7   (no axiom line)
+FAIL  Horizon.D4.T774.finite_horizon_774   (no axiom line)
+FAIL  Horizon.D4.T774.finite_horizon_387   (no axiom line)
+FAIL  Horizon.LowerBounds.fewest_balls_any_radii   (no axiom line)
+FAIL  Horizon.LowerBounds.fewest_balls_equal_radii   (no axiom line)
+FAIL  Horizon.D2.d2_one_disk_free   (no axiom line)
+FAIL  Horizon.D2.d2_two_equal_disks   (no axiom line)
+
+NOT ALL PASS: see above
+finished 2026-12-09T08:13:59+00:00
+
+==== addendum, 2026-12-09 ====
+The run above compiled all 5668 modules without errors. Its final step failed for a reason unrelated to the
+proofs: it imports all seven root modules into one file, and two helper definitions had the same name,
+Horizon.ValidZ in HermiteG.lean (used by the lattice theorems) and in ReducedZ3.lean (used by Theorems 4.2,
+4.3). So no axiom line was printed and every theorem shows FAIL above.
+
+The note "WITH UNCOMMITTED CHANGES" above refers only to two untracked working files (lean/modules.txt,
+lean/.t0) left in lean/ by an earlier, aborted start of the run; the Lean files were those of git tree
+eaf09a548f42bc62d9fbeed35e004aca36b3a3c4. verify.sh now ignores untracked files.
+
+Fix: ValidZ in HermiteG.lean was renamed ValidZG (9 occurrences, used only in that file). This is the only
+change to lean/; the new git tree is e6becba96abd115f62b540787a5b3726c064ce75
+(git diff eaf09a54 e6becba9 shows HermiteG.lean only).
+Started 2026-12-09T12:28:06+00:00, `lake build` (no artifact cache) recompiled exactly the 11 modules that import HermiteG, and lean/Horizon.lean,
+which imports all roots and now compiles:
+  Horizon.HermiteG (17s)
+  Horizon.ShortG (5.5s)
+  Horizon.LemmaGG (4.5s)
+  Horizon.TailG (27s)
+  Horizon.OutsideG (12s)
+  Horizon.EveryLineG (4.1s)
+  Horizon.EveryLineG2 (44s)
+  Horizon.LatEq7.Tail (60s)
+  Horizon.LatQ3.Tail (62s)
+  Horizon.LatQ3.Main (11s)
+  Horizon.LatEq7.Main (12s)
+  Horizon (19s)
+and the axiom check of verify.sh, rerun on the new tree (all roots imported into one file), gives:
+
+Horizon.Sym7.finite_horizon_sym7 : (∀ b₁ ∈ Horizon.Config Horizon.Sym7.Deq Horizon.Sym7.ballsB,
+    ∀ b₂ ∈ Horizon.Config Horizon.Sym7.Deq Horizon.Sym7.ballsB, b₁ ≠ b₂ → b₁.2 + b₂.2 < dist b₁.1 b₂.1) ∧
+  ∀ (q v : Horizon.E),
+    v ≠ 0 → ∃ b ∈ Horizon.Config Horizon.Sym7.Deq Horizon.Sym7.ballsB, ∃ t, dist (q + t • v) b.1 < b.2
+Horizon.Eq8.finite_horizon_eq8 : (∀ b₁ ∈ Horizon.Config Horizon.Eq8.Deq Horizon.Eq8.ballsB,
+    ∀ b₂ ∈ Horizon.Config Horizon.Eq8.Deq Horizon.Eq8.ballsB, b₁ ≠ b₂ → b₁.2 + b₂.2 < dist b₁.1 b₂.1) ∧
+  ∀ (q v : Horizon.E), v ≠ 0 → ∃ b ∈ Horizon.Config Horizon.Eq8.Deq Horizon.Eq8.ballsB, ∃ t, dist (q + t • v) b.1 < b.2
+Horizon.LatQ3.finite_horizon_lat_q3 : ∀ (L : Horizon.LatBasis Horizon.LatQ3.Gi Horizon.LatQ3.sG),
+  (∀ b₁ ∈ Horizon.ConfigG L Horizon.LatQ3.Dl Horizon.LatQ3.ballsL,
+      ∀ b₂ ∈ Horizon.ConfigG L Horizon.LatQ3.Dl Horizon.LatQ3.ballsL, b₁ ≠ b₂ → b₁.2 + b₂.2 < dist b₁.1 b₂.1) ∧
+    ∀ (q v : Horizon.E),
+      v ≠ 0 → ∃ b ∈ Horizon.ConfigG L Horizon.LatQ3.Dl Horizon.LatQ3.ballsL, ∃ t, dist (q + t • v) b.1 < b.2
+Horizon.LatQ3.exists_finite_horizon_lat_q3 : ∃ L,
+  (∀ b₁ ∈ Horizon.ConfigG L Horizon.LatQ3.Dl Horizon.LatQ3.ballsL,
+      ∀ b₂ ∈ Horizon.ConfigG L Horizon.LatQ3.Dl Horizon.LatQ3.ballsL, b₁ ≠ b₂ → b₁.2 + b₂.2 < dist b₁.1 b₂.1) ∧
+    ∀ (q v : Horizon.E),
+      v ≠ 0 → ∃ b ∈ Horizon.ConfigG L Horizon.LatQ3.Dl Horizon.LatQ3.ballsL, ∃ t, dist (q + t • v) b.1 < b.2
+Horizon.LatEq7.finite_horizon_lat_eq7 : ∀ (L : Horizon.LatBasis Horizon.LatEq7.Gi Horizon.LatEq7.sG),
+  (∀ b₁ ∈ Horizon.ConfigG L Horizon.LatEq7.Dl Horizon.LatEq7.ballsL,
+      ∀ b₂ ∈ Horizon.ConfigG L Horizon.LatEq7.Dl Horizon.LatEq7.ballsL, b₁ ≠ b₂ → b₁.2 + b₂.2 < dist b₁.1 b₂.1) ∧
+    ∀ (q v : Horizon.E),
+      v ≠ 0 → ∃ b ∈ Horizon.ConfigG L Horizon.LatEq7.Dl Horizon.LatEq7.ballsL, ∃ t, dist (q + t • v) b.1 < b.2
+Horizon.LatEq7.exists_finite_horizon_lat_eq7 : ∃ L,
+  (∀ b₁ ∈ Horizon.ConfigG L Horizon.LatEq7.Dl Horizon.LatEq7.ballsL,
+      ∀ b₂ ∈ Horizon.ConfigG L Horizon.LatEq7.Dl Horizon.LatEq7.ballsL, b₁ ≠ b₂ → b₁.2 + b₂.2 < dist b₁.1 b₂.1) ∧
+    ∀ (q v : Horizon.E),
+      v ≠ 0 → ∃ b ∈ Horizon.ConfigG L Horizon.LatEq7.Dl Horizon.LatEq7.ballsL, ∃ t, dist (q + t • v) b.1 < b.2
+Horizon.D4.T774.finite_horizon_774 : (∀ x ∈ Horizon.D4.Config Horizon.D4.DG Horizon.D4.T774.balls,
+    ∀ y ∈ Horizon.D4.Config Horizon.D4.DG Horizon.D4.T774.balls, x ≠ y → x.2 + y.2 < dist x.1 y.1) ∧
+  ∀ (q v : Horizon.D4.E),
+    v ≠ 0 → ∃ x ∈ Horizon.D4.Config Horizon.D4.DG Horizon.D4.T774.balls, ∃ t, dist (q + t • v) x.1 < x.2
+Horizon.D4.T774.finite_horizon_387 : Horizon.D4.T774.balls387.length = 387 ∧
+  (∀ x ∈ Horizon.D4.ConfigDst Horizon.D4.T774.balls387,
+      ∀ y ∈ Horizon.D4.ConfigDst Horizon.D4.T774.balls387, x ≠ y → x.2 + y.2 < dist x.1 y.1) ∧
+    ∀ (q v : Horizon.D4.E), v ≠ 0 → ∃ x ∈ Horizon.D4.ConfigDst Horizon.D4.T774.balls387, ∃ t, dist (q + t • v) x.1 < x.2
+Horizon.LowerBounds.fewest_balls_any_radii : ∀ m ≤ 3,
+  ∀ (c : Fin m → Horizon.LowerBounds.E3) (ρ : Fin m → ℝ),
+    (∀ (i : Fin m), 0 < ρ i) →
+      (∀ (i j : Fin m) (n : Fin 3 → ℤ), i ≠ j ∨ n ≠ 0 → ρ i + ρ j ≤ dist (c i) (c j + Horizon.LowerBounds.zE n)) →
+        ∃ q v, v ≠ 0 ∧ ∀ (i : Fin m) (n : Fin 3 → ℤ) (t : ℝ), ρ i ≤ dist (q + t • v) (c i + Horizon.LowerBounds.zE n)
+Horizon.LowerBounds.fewest_balls_equal_radii : ∀ m ≤ 4,
+  ∀ (c : Fin m → Horizon.LowerBounds.E3) (r : ℝ),
+    0 < r →
+      (∀ (i j : Fin m) (n : Fin 3 → ℤ), i ≠ j ∨ n ≠ 0 → 2 * r ≤ dist (c i) (c j + Horizon.LowerBounds.zE n)) →
+        ∃ q v, v ≠ 0 ∧ ∀ (i : Fin m) (n : Fin 3 → ℤ) (t : ℝ), r ≤ dist (q + t • v) (c i + Horizon.LowerBounds.zE n)
+Horizon.D2.d2_one_disk_free : ∀ (c : Horizon.D2.E2) (r : ℝ),
+  (∀ (n : Fin 2 → ℤ), n ≠ 0 → 2 * r ≤ dist c (c + Horizon.D2.z2 n)) →
+    ∃ q v, v ≠ 0 ∧ ∀ (n : Fin 2 → ℤ) (t : ℝ), r ≤ dist (q + t • v) (c + Horizon.D2.z2 n)
+Horizon.D2.d2_two_equal_disks : (∀ (i j : Fin 2) (n : Fin 2 → ℤ),
+    i ≠ j ∨ n ≠ 0 → 2 * Horizon.D2.rr < dist (Horizon.D2.cc i) (Horizon.D2.cc j + Horizon.D2.z2 n)) ∧
+  ∀ (q v : Horizon.D2.E2), v ≠ 0 → ∃ i n t, dist (q + t • v) (Horizon.D2.cc i + Horizon.D2.z2 n) < Horizon.D2.rr
+'Horizon.Sym7.finite_horizon_sym7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.Eq8.finite_horizon_eq8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.LatQ3.finite_horizon_lat_q3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.LatQ3.exists_finite_horizon_lat_q3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.LatEq7.finite_horizon_lat_eq7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.LatEq7.exists_finite_horizon_lat_eq7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.D4.T774.finite_horizon_774' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.D4.T774.finite_horizon_387' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.LowerBounds.fewest_balls_any_radii' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.LowerBounds.fewest_balls_equal_radii' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.D2.d2_one_disk_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Horizon.D2.d2_two_equal_disks' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+PASS  Horizon.Sym7.finite_horizon_sym7
+PASS  Horizon.Eq8.finite_horizon_eq8
+PASS  Horizon.LatQ3.finite_horizon_lat_q3
+PASS  Horizon.LatQ3.exists_finite_horizon_lat_q3
+PASS  Horizon.LatEq7.finite_horizon_lat_eq7
+PASS  Horizon.LatEq7.exists_finite_horizon_lat_eq7
+PASS  Horizon.D4.T774.finite_horizon_774
+PASS  Horizon.D4.T774.finite_horizon_387
+PASS  Horizon.LowerBounds.fewest_balls_any_radii
+PASS  Horizon.LowerBounds.fewest_balls_equal_radii
+PASS  Horizon.D2.d2_one_disk_free
+PASS  Horizon.D2.d2_two_equal_disks
+
+ALL PASS
